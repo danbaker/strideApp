@@ -40,6 +40,21 @@ var SHIM = '(' + function () {
     } catch (_) {}
   });
   function getter(key, dflt) { return function () { return (key in data) ? data[key] : dflt; }; }
+  // Settings writes are fire-and-forget to Kotlin, but the settings panel reads
+  // the answer straight back (setPersonFlag etc. return the new snapshot). Apply
+  // the change to our cached snapshot first so the panel shows it at once; the
+  // real snapshot from Kotlin replaces it within a second.
+  function patchSettings(fn) {
+    try {
+      var s = JSON.parse(data.settingsJson || '{}');
+      fn(s);
+      data.settingsJson = JSON.stringify(s);
+    } catch (e) {}
+    return data.settingsJson || '{}';
+  }
+  function eachPerson(s, name, fn) {
+    (s.people || []).forEach(function (p) { if (p.name === name) fn(p); });
+  }
   window.Stride = {
     // getters — synchronous, return the last snapshot Kotlin pushed
     routes: getter('routes', '[]'),
@@ -81,6 +96,35 @@ var SHIM = '(' + function () {
         cmd('addPerson', [name]);
       });
     },
+    saveSetting: function (k, v) {
+      patchSettings(function (s) {
+        var cur = s[k];
+        s[k] = (typeof cur === 'boolean') ? (String(v) === 'true')
+             : (typeof cur === 'number') ? Number(v) : String(v);
+      });
+      cmd('saveSetting', [k, String(v)]);
+    },
+    setPersonFlag: function (name, flag, on) {
+      var out = patchSettings(function (s) {
+        eachPerson(s, name, function (p) { p[flag === 'coached' ? 'coached' : 'publish'] = !!on; });
+      });
+      cmd('setPersonFlag', [name, flag, !!on]);
+      return out;
+    },
+    setPersonAge: function (name, age) {
+      var clean = (age >= 13 && age <= 100) ? age : 0;
+      var out = patchSettings(function (s) { eachPerson(s, name, function (p) { p.age = clean; }); });
+      cmd('setPersonAge', [name, clean]);
+      return out;
+    },
+    removePerson: function (name) {
+      var out = patchSettings(function (s) {
+        s.people = (s.people || []).filter(function (p) { return p.name !== name; });
+      });
+      cmd('removePerson', [name]);
+      return out;
+    },
+    resetSettings: function () { cmd('resetSettings', []); return data.settingsJson || '{}'; },
     ackDmk: function () { cmd('ackDmk', []); },
     hushCoach: function () { cmd('hushCoach', []); },
     setUi: function (n) { cmd('setUi', [n]); },
@@ -124,7 +168,11 @@ var port = browser.runtime.connect({ name: 'stride-cs' });
 window.addEventListener('stride:cmd', function (e) {
   try {
     var d = JSON.parse(e.detail);
-    port.postMessage({ t: 'cmd', m: d.m, a: d.a });
+    // GeckoView's Java messaging rejects arrays of mixed types ("Invalid event
+    // data property a"), e.g. [name, 'coached', false]. Send every argument as
+    // a string; GeckoWebHost.coerce parses them back to the method's types.
+    var args = (d.a || []).map(function (x) { return String(x); });
+    port.postMessage({ t: 'cmd', m: d.m, a: args });
   } catch (_) {}
 });
 
