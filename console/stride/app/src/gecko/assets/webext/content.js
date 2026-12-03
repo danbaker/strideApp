@@ -70,6 +70,7 @@ var SHIM = '(' + function () {
     mqttStatus: getter('mqttStatus', '{}'),
     adbStatus: getter('adbStatus', '{}'),
     historySummary: getter('historySummary', '{}'),
+    syncStatus: getter('syncStatus', '{}'),
     // commands — fire and forget
     choose: function () { cmd('choose', []); },
     chooseGuided: function (t, m) { cmd('chooseGuided', [t, m]); },
@@ -139,7 +140,10 @@ var SHIM = '(' + function () {
     dim: function (on) { cmd('dim', [on]); },
     wakeBoard: function () { cmd('wakeBoard', []); },
     openDevSettings: function () { cmd('openDevSettings', []); },
-    setAdb: function (on) { cmd('setAdb', [!!on]); }
+    setAdb: function (on) { cmd('setAdb', [!!on]); },
+    syncTest: function () { cmd('syncTest', []); },
+    syncNow: function () { cmd('syncNow', []); },
+    syncRestore: function () { cmd('syncRestore', []); }
   };
 }.toString() + ')();';
 

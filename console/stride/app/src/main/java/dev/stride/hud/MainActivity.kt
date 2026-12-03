@@ -45,6 +45,9 @@ class MainActivity : Activity() {
         const val SETTLE_AFTER_PAUSE_MS = 3_000L
         /** Boolean extra: turn the home alias on or off. See [applyHomeRequest]. */
         const val EXTRA_HOME = "stride_home"
+        /** String extras: stride-sync address and key. See [applySyncRequest]. */
+        const val EXTRA_SYNC_URL = "sync_url"
+        const val EXTRA_SYNC_KEY = "sync_key"
         const val POLL_MS = 200L
 
         /** Request code for the location permission a BLE scan needs. */
@@ -1482,6 +1485,12 @@ class MainActivity : Activity() {
             }
         }
 
+        /** stride-sync state for Settings → Sync; never the key itself. */
+        @JavascriptInterface fun syncStatus(): String = sync.status()
+        @JavascriptInterface fun syncTest() = sync.test()
+        @JavascriptInterface fun syncNow() = sync.syncNow()
+        @JavascriptInterface fun syncRestore() = sync.restoreNow()
+
         /** Per-walker totals and means; see History.summary. */
         @JavascriptInterface fun historySummary(): String =
             history.summary(cfg.people().map { it.name })
@@ -1739,6 +1748,7 @@ class MainActivity : Activity() {
 
     /** Every walk this console has recorded — see History. */
     private val history by lazy { History(this) }
+    private val sync by lazy { SyncClient(this, history) }
 
     /** The session's average pulse so far, or 0 if nothing ever read. */
     private fun avgPulseNow(): Int =
@@ -2305,6 +2315,21 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         applyHomeRequest(intent)
+        applySyncRequest(intent)
+    }
+
+    /**
+     * Configure stride-sync from ADB, so the key is never typed on the console:
+     *
+     *     am start -n dev.stride.hud/.MainActivity \
+     *        --es sync_url https://... --es sync_key <key>
+     *
+     * Either extra alone changes just that one. See [SyncClient].
+     */
+    private fun applySyncRequest(intent: Intent?) {
+        if (intent == null) return
+        if (!intent.hasExtra(EXTRA_SYNC_URL) && !intent.hasExtra(EXTRA_SYNC_KEY)) return
+        sync.configure(intent.getStringExtra(EXTRA_SYNC_URL), intent.getStringExtra(EXTRA_SYNC_KEY))
     }
 
     /**
@@ -2335,6 +2360,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyHomeRequest(intent)
+        history.onRecorded = { sync.walkRecorded(it) }
+        sync.start()
+        applySyncRequest(intent)
 
         cfg.seedFromBuildConfig()
         walker = cfg.defaultWalker()

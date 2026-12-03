@@ -39,6 +39,10 @@ class History(context: Context) {
     @Volatile
     private var walks: List<Walk> = emptyList()
 
+    /** Called with each walk once it is saved (see SyncClient). */
+    @Volatile
+    var onRecorded: ((Walk) -> Unit)? = null
+
     /**
      * One finished walk, reduced to the figures a later walk can be measured
      * against.
@@ -138,6 +142,7 @@ class History(context: Context) {
 
         walks = (listOf(walk) + walks).take(KEEP)
         save()
+        try { onRecorded?.invoke(walk) } catch (e: Exception) { Log.w(TAG, "onRecorded: ${e.message}") }
         Log.i(TAG, "recorded walk for ${walk.who} " +
                 "(${previous.size + 1} total), ${earned.size} achievement(s)")
         return earned
@@ -238,6 +243,26 @@ class History(context: Context) {
 
     /** The most recent walks for one person, newest first. */
     @Synchronized
+    fun isEmpty(): Boolean = walks.isEmpty()
+
+    fun all(): List<Walk> = walks
+
+    /**
+     * Add walks from elsewhere (a restore from stride-sync), skipping any
+     * already here — a walk is its walker and its start time. Returns how many
+     * were new. Kept newest first and trimmed to [KEEP], like [record].
+     */
+    @Synchronized
+    fun merge(incoming: List<Walk>): Int {
+        val have = walks.map { it.who to it.startedAt }.toHashSet()
+        val fresh = incoming.filter { it.who.isNotBlank() && have.add(it.who to it.startedAt) }
+        if (fresh.isEmpty()) return 0
+        walks = (walks + fresh).sortedByDescending { it.startedAt }.take(KEEP)
+        save()
+        Log.i(TAG, "merged ${fresh.size} walk(s) from sync; ${walks.size} total")
+        return fresh.size
+    }
+
     fun recent(who: String, limit: Int): List<Walk> =
         walks.filter { it.who == who }.take(limit)
 

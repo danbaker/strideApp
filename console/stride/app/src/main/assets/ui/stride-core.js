@@ -1029,10 +1029,16 @@ function minutesText(s) {
 function last7Text(name) {
   var p = historySummary()[name];
   var w = p && p.last7;
-  if (!w || !w.walks) return 'No walks in the last 7 days';
-  // Two lines on purpose: the card is narrow, and a wrap mid-figure reads badly.
-  return 'Last 7 days avg\n' + km(w.avgDistance) + ' ' + distUnit() +
-         ' \u00b7 ' + minutesText(w.avgElapsed);
+  var a = p && p.all;
+  // Separate lines on purpose: the card is narrow, and a wrap mid-figure reads badly.
+  var text = (!w || !w.walks) ? 'No walks in the last 7 days'
+    : 'Last 7 days avg\n' + km(w.avgDistance) + ' ' + distUnit() +
+      ' \u00b7 ' + minutesText(w.avgElapsed);
+  // All time, summed rather than averaged.
+  // Two decimals while it is small, so it matches the average above it.
+  if (a && a.walks) text += '\nTotal ' + km(a.distance, a.distance < 16093 ? 2 : 1) + ' ' + distUnit() +
+                            ' \u00b7 ' + minutesText(a.elapsed);
+  return text;
 }
 
 function allowGuest() {

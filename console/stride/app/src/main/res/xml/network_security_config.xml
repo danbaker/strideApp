@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 7.0 predates Let's Encrypt's ISRG Root X1 and X2, so an HTTPS
+  service on a Let's Encrypt certificate (Railway's *.up.railway.app, for one:
+  YE2 -> Root YE -> ISRG Root X2) fails its handshake against the system store
+  alone. Trust the system store plus those two roots, for this app only.
+  Fingerprints (SHA-256), from letsencrypt.org/certificates:
+    ISRG Root X1  96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6
+    ISRG Root X2  69:72:9B:8E:15:A8:6E:FC:17:7A:57:AF:B7:17:1D:FC:64:AD:D2:8C:2F:CA:8C:F1:50:7E:34:45:3C:CB:14:70
+
+  Cleartext stays permitted: with a network security config present the
+  manifest's usesCleartextTraffic is ignored, and Home Assistant's coach audio
+  is plain HTTP on the LAN (see AndroidManifest.xml).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/isrg_root_x2" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

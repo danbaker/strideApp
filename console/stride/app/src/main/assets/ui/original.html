@@ -342,6 +342,8 @@ body.reading #dmk{background:rgba(150,10,40,.97)}
 .modeseg button + button{border-left:2px solid var(--track-line)}
 .modeseg button.on{background:rgba(57,224,255,.18);color:var(--accent)}
 #step1 .picks{margin-top:40px}
+/* Room for the name and three lines of figures under it. */
+#people .pick{height:262px}
 
 /* ---- summary ------------------------------------------------------------ */
 .summary{
@@ -1096,6 +1098,9 @@ tap($('btnHistClose'), () => $('history').classList.remove('show'));
 
 /* The welcome lines follow new walks and the units setting. */
 function refreshWelcomeStats(){
+  // People arrive from the bridge after the first paint on Gecko, so this is
+  // re-decided here rather than only when the step is shown.
+  if (stepNow === 1) $('btnHistory').style.display = STRIDE.people().length ? 'block' : 'none';
   document.querySelectorAll('#people .stat').forEach(el => {
     const t = STRIDE.last7Text(el.dataset.who);
     if (el.textContent !== t) el.textContent = t;

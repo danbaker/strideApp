@@ -60,8 +60,8 @@
     '.sx-rail{position:relative;z-index:2;flex:none;width:302px;height:100%;',
     '  border-right:1px solid #1e3068;padding:26px 0 0;display:flex;flex-direction:column}',
     '.sx-title{padding:0 30px 22px;font-size:34px;font-weight:200;letter-spacing:.02em}',
-    '.sx-navs{flex:1;overflow:hidden}',
-    '.sx-nav{display:flex;align-items:center;width:100%;height:66px;padding:0 30px;',
+    '.sx-navs{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}',
+    '.sx-nav{display:flex;align-items:center;width:100%;height:56px;padding:0 30px;',
     '  background:none;border:none;color:#7f92c4;font-size:19px;font-weight:300;',
     '  text-align:left;border-left:3px solid transparent}',
     '.sx-nav .sx-ic{width:26px;height:26px;flex:none;opacity:.75;margin-right:16px}',
@@ -526,6 +526,7 @@
     ui: 'M3 4h18v14H3zM3 9h18M9 9v9',
     screen: 'M3 4h18v12H3zM8 20h8M12 16v4',
     routes: 'M3 18l6-3 6 3 6-3V6l-6 3-6-3-6 3zM9 15V6M15 18V9',
+    sync: 'M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4',
     about: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 10v7M12 7h.01'
   };
 
@@ -538,6 +539,7 @@
     ['coach',  'Coach',          paneCoach],
     ['ui',     'Interface',      paneUi],
     ['screen', 'Display',        paneScreen],
+    ['sync',   'Sync',           paneSync],
     ['about',  'About',          paneAbout]
   ];
 
@@ -1108,6 +1110,57 @@
     return '<svg width="120" height="36" viewBox="0 0 120 36" ' +
            'preserveAspectRatio="none"><polyline points="' + pts.join(' ') +
            '" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+  }
+
+  /* Backup of every walk to a stride-sync web service, and restore after a
+     reset. Address and key are set over ADB (see SyncClient.kt); this page
+     shows the state and offers the three actions. The status line refreshes
+     itself while the page is open. */
+  function paneSync(pane) {
+    var sc = head(pane, 'Sync', 'Every walk is copied to your stride-sync service, and comes back after a reset.');
+    var g = group('');
+    var urlEl = el('div', 'sx-ro', '');
+    var keyEl = el('div', 'sx-ro', '');
+    var stEl = el('div', 'sx-ro', '');
+    g.appendChild(row('Service', 'Set from a computer over adb.', urlEl));
+    g.appendChild(row('Key', '', keyEl));
+    g.appendChild(row('Status', '', stEl));
+    sc.appendChild(g);
+
+    function ago(t) {
+      if (!t) return 'never';
+      var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+      return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago';
+    }
+    function draw() {
+      var st = {};
+      try { st = JSON.parse(bridge().syncStatus() || '{}'); } catch (e) {}
+      urlEl.textContent = st.url || 'Not set';
+      keyEl.textContent = st.keySet ? 'Set' : 'Not set';
+      var line = st.lastError ? 'Problem: ' + st.lastError : 'Last OK ' + ago(st.lastOkAt);
+      line += ' · ' + (st.queued || 0) + ' waiting';
+      if (st.lastRestored > 0) line += ' · restored ' + st.lastRestored;
+      stEl.textContent = line;
+    }
+    draw();
+    // isConnected, not document.body.contains: this panel can live in a
+    // shadow root, where contains() says false and the refresh stopped at once.
+    var timer = setInterval(function () {
+      if (stEl.isConnected === false) { clearInterval(timer); return; }
+      draw();
+    }, 1000);
+    function busy(text, call) {
+      return function () { stEl.textContent = text; try { call(); } catch (e) {} };
+    }
+
+    var g2 = group('');
+    g2.appendChild(row('Test connection', 'Checks the address and key.',
+      press(el('button', 'sx-pill', 'TEST'), busy('Testing\u2026', function () { bridge().syncTest(); }))));
+    g2.appendChild(row('Send now', 'Sends any walks still waiting.',
+      press(el('button', 'sx-pill', 'SYNC NOW'), busy('Sending\u2026', function () { bridge().syncNow(); }))));
+    g2.appendChild(row('Restore', 'Brings back walks this console is missing. Never removes any.',
+      press(el('button', 'sx-pill', 'RESTORE'), busy('Restoring\u2026', function () { bridge().syncRestore(); }))));
+    sc.appendChild(g2);
   }
 
   function paneAbout(pane) {
