@@ -256,6 +256,16 @@ button.pulse{animation:pulse .9s ease-out 2}
 .pick .name{margin-top:18px;font-size:26px;letter-spacing:.22em;text-transform:uppercase}
 .pick .hint{margin-top:8px;font-size:15px;color:var(--ink-faint)}
 .welcome .foot{position:absolute;bottom:44px;color:var(--ink-faint);font-size:16px}
+/* Casual | Guided (| My routes), chosen before the name so one tap starts a walk. */
+.seg{margin:30px auto 0;width:max-content;display:flex;border:2px solid var(--track-line);border-radius:999px;overflow:hidden}
+.seg button{
+  flex:none;width:210px;max-width:none;margin:0;border-radius:0;
+  height:58px;padding:0 20px;border:0;background:transparent;
+  color:var(--ink-dim);font-family:inherit;font-size:19px;letter-spacing:.2em;text-transform:uppercase;
+}
+.seg button + button{border-left:2px solid var(--track-line)}
+.seg button.on{background:rgba(57,224,255,.18);color:var(--accent)}
+#step1 .picks{margin-top:40px}
 
 /* ---- summary ------------------------------------------------------------ */
 .summary{
@@ -344,6 +354,9 @@ button.pulse{animation:pulse .9s ease-out 2}
   color:var(--ink);font-family:inherit;display:block;text-align:center;
 }
 .plan:active,.plan.down{transform:scale(.97);background:rgba(57,224,255,.2)}
+/* The chosen shape or route. It was selected but drawn like the rest. */
+.plan.on{border-color:var(--accent);background:rgba(57,224,255,.14)}
+.plan.on .pn{color:var(--accent)}
 .plan .pn{font-size:22px;letter-spacing:.14em;text-transform:uppercase}
 .plan .pb{margin-top:7px;font-size:14px;color:var(--ink-faint);min-height:34px}
 .plan canvas{display:block;margin:6px auto 0}
@@ -445,6 +458,11 @@ button.pulse{animation:pulse .9s ease-out 2}
     <div class="step on" id="step1">
       <div class="hello" id="greeting">Hello</div>
       <div class="ask">Who's walking?</div>
+      <div class="seg" id="walkMode">
+        <button data-m="casual" class="on">Casual</button>
+        <button data-m="guided">Guided</button>
+        <button data-m="routes" style="display:none">My routes</button>
+      </div>
       <div class="picks" id="people"></div>
     </div>
 
@@ -690,13 +708,24 @@ function ack(btn){
    Rebuilt on every visit, because somebody may have just added themselves. */
 let walker = STRIDE.defaultWalker();
 
+/* Casual, guided or a route is chosen on the first screen, before the name,
+   so the walk most people take every day is one tap: the name. It resets to
+   Casual whenever the welcome screen comes back. */
+let walkMode = 'casual';
+function setWalkMode(m){
+  walkMode = m;
+  [...$('walkMode').children].forEach(b => b.classList.toggle('on', b.dataset.m === m));
+}
+
 function pickWalker(name){
   walker = name;
   $('whoName').textContent = name || 'Guest';
   Stride.setWalker(name);
-  // Offered only when there is something behind it.
-  $('pickRoutes').style.display = myRoutes().length ? '' : 'none';
-  showStep(2);
+  if (walkMode === 'casual') { Stride.choose(); return; }
+  planMode = walkMode === 'routes' ? 'routes' : 'shapes';
+  chosenRoute = null; chosenLoop = false;
+  buildGuidedStep();
+  showStep(3);
 }
 
 function buildPeople(){
@@ -915,11 +944,15 @@ function buildGuidedStep(){
 }
 
 buildPeople();
+[...$('walkMode').children].forEach(b => tap(b, () => setWalkMode(b.dataset.m)));
+// "My routes" is offered only when there is something behind it.
+$('walkMode').querySelector('[data-m="routes"]').style.display = myRoutes().length ? '' : 'none';
 tap($('pickCasual'), () => Stride.choose());
 tap($('pickGuided'), () => { planMode = 'shapes'; chosenRoute = null; chosenLoop = false;
                              buildGuidedStep(); showStep(3); });
 tap($('pickRoutes'), () => { planMode = 'routes'; buildGuidedStep(); showStep(3); });
-tap($('btnBack'), () => showStep(Math.max(1, stepNow - 1)));
+// The guided picker is reached straight from the names now, so back goes there.
+tap($('btnBack'), () => showStep(stepNow === 3 ? 1 : Math.max(1, stepNow - 1)));
 /* Tapping the suggestion takes it. Accepting the coach's number used to
    mean holding + until you reached it. */
 tap($('suggest'), () => { if (suggestKph > 0) Stride.setSpeed(suggestKph); });
@@ -1049,7 +1082,7 @@ function showScreen(mode){
   if (mode !== 'welcome') STRIDE_SETTINGS.close();
   // Back to the first question whenever we land on the welcome screen, so a
   // finished walk never leaves a half-made choice sitting there.
-  if (mode === 'welcome') showStep(1);
+  if (mode === 'welcome') { showStep(1); setWalkMode('casual'); }
   /* Changing screen counts as activity. Without this, finishing a workout drops
      straight onto the summary with half an hour of "idle" already banked — the
      panel dimmed to sleep the instant the first walk ended, before it could be
