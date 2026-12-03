@@ -974,7 +974,7 @@
     var g = group('');
     g.appendChild(row('Sleep after',
       'Shows a clock. Any tap wakes it, and the belt never sleeps mid-walk.',
-      stepper('sleep_min', S.sleep_min || 5, 1, 60, 1, 'min')));
+      stepper('sleep_min', S.sleep_min || 60, 1, 60, 1, 'min')));
     g.appendChild(row('Clock', '',
       segment('clock_24', [['true', '24 hour'], ['false', '12 hour']],
         String(S.clock_24 !== false))));
@@ -1086,11 +1086,41 @@
     var a = {};
     try { a = JSON.parse(bridge().about()); } catch (e) {}
     var g = group('');
-    g.appendChild(row('STRIDE', '', el('div', 'sx-ro', a.version + ' · build ' + a.build)));
-    g.appendChild(row('Treadmill board', 'Detected over USB serial at start-up.',
+    /* Seven quick taps on the version open Android's Developer options: the
+       hidden way out of the kiosk, for turning USB debugging off and on. */
+    var ver = el('div', 'sx-ro', a.version + ' · build ' + a.build);
+    var verTaps = 0, verLast = 0;
+    ver.addEventListener('click', function () {
+      var now = Date.now();
+      verTaps = (now - verLast < 1500) ? verTaps + 1 : 1;
+      verLast = now;
+      if (verTaps >= 7) {
+        verTaps = 0;
+        try { bridge().openDevSettings(); } catch (e) {}
+      }
+    });
+    g.appendChild(row('STRIDE', '', ver));
+    g.appendChild(row('Treadmill board', 'Detected over USB at start-up.',
       el('div', 'sx-ro', a.board || '—')));
     g.appendChild(row('Console', '', el('div', 'sx-ro', 'Android ' + a.android)));
     sc.appendChild(g);
+
+    /* USB debugging, so a computer can manage STRIDE over Wi-Fi. The console
+       does not bring it back by itself after a reboot; switching it on here
+       restarts it, which does. */
+    var adb = {};
+    try { adb = JSON.parse(bridge().adbStatus()); } catch (e) {}
+    var gd = group('Maintenance');
+    gd.appendChild(row('USB debugging',
+      adb.canChange
+        ? 'Lets a computer on your Wi-Fi update STRIDE. Switch on after a reboot.'
+        : 'Not allowed yet. Grant it once from a computer over adb.',
+      adb.canChange
+        ? toggle(null, adb.on === true, function (on) {
+            try { bridge().setAdb(on); } catch (e) {}
+          })
+        : el('div', 'sx-ro', adb.on ? 'On' : 'Off')));
+    sc.appendChild(gd);
 
     var g2 = group('Starting over');
     g2.appendChild(row('Reset every setting',

@@ -11,6 +11,13 @@
          BootReceiver. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Lets Settings → About switch USB debugging (and so Wi-Fi ADB) on and
+         off. Not grantable by install: it does nothing until granted once over
+         ADB with `pm grant dev.stride.hud android.permission.WRITE_SECURE_SETTINGS`
+         (tools/unchain.sh does this). Without it the switch says so. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- Bluetooth heart rate straps.
 
          Not required: the console runs fine without Bluetooth hardware, it

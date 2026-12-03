@@ -869,7 +869,6 @@ window.coach = function(c){
 };
 
 /* ---- sleep --------------------------------------------------------------- */
-const SLEEP_AFTER_MS = 5 * 60 * 1000;
 /* performance.now(), not Date.now(): this is a duration, and the console's
    clock is not a reliable way to measure one. The board boots with its RTC at
    2009 and NTP corrects it a minute or two later — a seventeen-year jump, mid
@@ -895,7 +894,7 @@ document.addEventListener('touchstart', () => { lastTouch = performance.now(); }
 document.addEventListener('mousedown',  () => { lastTouch = performance.now(); }, {capture:true});
 setInterval(() => {
   const restful = shownScreen === 'scSetup' || shownScreen === 'scSummary' || shownScreen === null;
-  if (!asleep && restful && performance.now() - lastTouch > SLEEP_AFTER_MS){
+  if (!asleep && restful && performance.now() - lastTouch > STRIDE.sleepAfterMs()){
     asleep = true;
     $('sleep').classList.add('on');
     Stride.dim(true);

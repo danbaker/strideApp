@@ -377,7 +377,7 @@ class Settings(context: Context) {
 
     // --- display --------------------------------------------------------------
 
-    fun sleepMs(): Long = prefs.getInt(SLEEP_MIN, 5) * 60_000L
+    fun sleepMs(): Long = prefs.getInt(SLEEP_MIN, 60) * 60_000L
     fun clock24(): Boolean = prefs.getBoolean(CLOCK_24, true)
     fun keepAwake(): Boolean = prefs.getBoolean(KEEP_AWAKE, true)
 
@@ -428,7 +428,7 @@ class Settings(context: Context) {
         .put(HR_SOURCE, hrSource())
         .put(HR_ADDR, hrAddr())
         .put(HR_NAME, hrName())
-        .put(SLEEP_MIN, prefs.getInt(SLEEP_MIN, 5))
+        .put(SLEEP_MIN, prefs.getInt(SLEEP_MIN, 60))
         .put(CLOCK_24, clock24())
         .put(BRIGHTNESS, prefs.getString(BRIGHTNESS, "normal"))
         .put(KEEP_AWAKE, keepAwake())

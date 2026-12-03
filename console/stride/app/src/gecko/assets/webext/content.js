@@ -62,6 +62,13 @@ var SHIM = '(' + function () {
     currentUi: getter('currentUi', 'original'),
     settingsJson: getter('settingsJson', '{}'),
     wakeState: getter('wakeState', ''),
+    about: getter('about', '{}'),
+    boardLimits: getter('boardLimits', '{}'),
+    haPeople: getter('haPeople', '[]'),
+    hrFound: getter('hrFound', '[]'),
+    hrStatus: getter('hrStatus', '{}'),
+    mqttStatus: getter('mqttStatus', '{}'),
+    adbStatus: getter('adbStatus', '{}'),
     // commands — fire and forget
     choose: function () { cmd('choose', []); },
     chooseGuided: function (t, m) { cmd('chooseGuided', [t, m]); },
@@ -129,7 +136,9 @@ var SHIM = '(' + function () {
     hushCoach: function () { cmd('hushCoach', []); },
     setUi: function (n) { cmd('setUi', [n]); },
     dim: function (on) { cmd('dim', [on]); },
-    wakeBoard: function () { cmd('wakeBoard', []); }
+    wakeBoard: function () { cmd('wakeBoard', []); },
+    openDevSettings: function () { cmd('openDevSettings', []); },
+    setAdb: function (on) { cmd('setAdb', [!!on]); }
   };
 }.toString() + ')();';
 

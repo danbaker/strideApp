@@ -1009,6 +1009,19 @@ function allowGuest() {
   }
 }
 
+/* Screen sleep in ms, from Settings → Sleep after. Read on every check so a
+   change applies without a reload. Every layout used to hard-code five
+   minutes, so the setting did nothing. 60 minutes when nothing is saved. */
+function sleepAfterMs() {
+  try {
+    var m = JSON.parse(global.Stride.settingsJson()).sleep_min;
+    return (m > 0 ? m : 60) * 60 * 1000;
+  } catch (e) {
+    return 60 * 60 * 1000;
+  }
+}
+
+
 /* ===========================================================================
    4. TOUCH
    ---------------------------------------------------------------------------
@@ -1551,6 +1564,7 @@ global.STRIDE = {
   esc: esc,
   profiles: profiles,
   allowGuest: allowGuest,
+  sleepAfterMs: sleepAfterMs,
   DURATIONS: DURATIONS,
   SHAPES: SHAPES,
 

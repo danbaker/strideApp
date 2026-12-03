@@ -7,6 +7,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
@@ -35,6 +37,8 @@ class MainActivity : Activity() {
     companion object {
         const val TAG = FitProConnection.TAG
         const val ACTION_USB_PERMISSION = "dev.stride.hud.USB_PERMISSION"
+        /** Boolean extra: turn the home alias on or off. See [applyHomeRequest]. */
+        const val EXTRA_HOME = "stride_home"
         const val POLL_MS = 200L
 
         /** Request code for the location permission a BLE scan needs. */
@@ -1393,6 +1397,58 @@ class MainActivity : Activity() {
             .put("minKph", minKph).put("maxKph", maxKph)
             .toString()
 
+        /**
+         * Open Android's Developer options. The hidden way out of the kiosk:
+         * seven taps on the version in Settings → About. On the Android 7
+         * consoles Wi-Fi ADB does not come back by itself after a reboot, and
+         * turning USB debugging off and on there is what brings it back.
+         * Falls back to the main Settings screen if that page is missing.
+         */
+        @JavascriptInterface fun openDevSettings() {
+            runOnUiThread {
+                val flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(flags))
+                } catch (e: Exception) {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(flags))
+                    } catch (e2: Exception) {
+                        Log.w(TAG, "settings: could not open Android settings: ${e2.message}")
+                    }
+                }
+            }
+        }
+
+        /** USB debugging state, and whether STRIDE is allowed to change it. */
+        @JavascriptInterface fun adbStatus(): String = JSONObject()
+            .put("on", android.provider.Settings.Global.getInt(
+                contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0) == 1)
+            .put("canChange", checkSelfPermission(
+                android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED)
+            .toString()
+
+        /**
+         * Switch USB debugging. Turning it on always goes off first, then on:
+         * restarting adbd is what makes it listen on Wi-Fi again, which this
+         * console does not do by itself after a reboot.
+         */
+        @JavascriptInterface fun setAdb(on: Boolean) {
+            thread(name = "adb-toggle") {
+                val key = android.provider.Settings.Global.ADB_ENABLED
+                try {
+                    android.provider.Settings.Global.putInt(contentResolver, key, 0)
+                    if (on) {
+                        Thread.sleep(1500)
+                        android.provider.Settings.Global.putInt(contentResolver, key, 1)
+                    }
+                    Log.i(TAG, "adb: USB debugging ${if (on) "restarted" else "turned off"}")
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "adb: not allowed — grant WRITE_SECURE_SETTINGS over adb")
+                }
+            }
+        }
+
         @JavascriptInterface fun about(): String = JSONObject()
             .put("version", BuildConfig.VERSION_NAME)
             .put("build", BuildConfig.VERSION_CODE)
@@ -2206,8 +2262,39 @@ class MainActivity : Activity() {
         return (accumulatedMs + live) / 1000.0
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        applyHomeRequest(intent)
+    }
+
+    /**
+     * Turn STRIDE's own home alias on or off, when adb asks.
+     *
+     * Android 7 lets the shell switch whole packages but not single components,
+     * so `pm enable dev.stride.hud/.HomeAlias` is refused there ("Shell cannot
+     * change component state"). An app may always change its own components,
+     * so tools/unchain.sh asks the app instead:
+     *
+     *     am start -n dev.stride.hud/.MainActivity --ez stride_home true
+     *
+     * and then sets the preference with `cmd package set-home-activity`.
+     * Only the explicit extra does anything; nothing here turns it on alone.
+     */
+    private fun applyHomeRequest(intent: Intent?) {
+        if (intent?.hasExtra(EXTRA_HOME) != true) return
+        val on = intent.getBooleanExtra(EXTRA_HOME, false)
+        packageManager.setComponentEnabledSetting(
+            ComponentName(this, "dev.stride.hud.HomeAlias"),
+            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        Log.i(TAG, "home alias ${if (on) "enabled" else "disabled"} on request")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyHomeRequest(intent)
 
         cfg.seedFromBuildConfig()
         walker = cfg.defaultWalker()

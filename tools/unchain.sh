@@ -124,6 +124,8 @@ if [ -f "$APK" ]; then
     # for ever, and the console comes up to a launcher every time with no clue
     # why. Launching once clears the flag. Found on 2026-08-10 by installing a
     # build and not restarting it.
+    # Lets Settings → About switch USB debugging back on after a reboot.
+    sh_ pm grant dev.stride.hud android.permission.WRITE_SECURE_SETTINGS || true
     say "Launching STRIDE (clears the stopped state, so it will start at boot)"
     adb -s "$DEV" shell am start -n dev.stride.hud/.MainActivity >/dev/null
 else
@@ -135,10 +137,16 @@ if [ "${STRIDE_KIOSK:-1}" = "1" ] && sh_ pm list packages | grep -q dev.stride.h
     # The alias ships disabled: two home apps and no preference between them
     # means Android asks "which one?" at every boot. Enabling it and setting
     # the preference has to happen together, in that order.
-    sh_ pm enable dev.stride.hud/.HomeAlias
+    # Android 7 refuses component changes from the shell ("Shell cannot change
+    # component state"), so if pm enable fails, ask the app to enable its own
+    # alias — an app may always change its own components.
+    if ! sh_ pm enable dev.stride.hud/.HomeAlias 2>&1 | grep -q "new state"; then
+        sh_ am start -n dev.stride.hud/.MainActivity --ez stride_home true >/dev/null
+        sleep 2
+    fi
     sh_ cmd package set-home-activity dev.stride.hud/.HomeAlias
     echo "  to hand the console back to its launcher:"
-    echo "      adb -s $DEV shell pm disable-user --user 0 dev.stride.hud/.HomeAlias"
+    echo "      adb -s $DEV shell am start -n dev.stride.hud/.MainActivity --ez stride_home false"
 fi
 
 say "Current launchers"

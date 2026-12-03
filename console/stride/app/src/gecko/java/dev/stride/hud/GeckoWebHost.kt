@@ -56,7 +56,14 @@ private class GeckoWebHost(
     @Volatile private var port: WebExtension.Port? = null
     @Volatile private var lastData: String = ""
 
-    private val getterNames = listOf("routes", "availableUis", "currentUi", "settingsJson", "wakeState")
+    // Every no-argument String getter on the JS bridge. A name missing here reads
+    // as its default in the page: About showed "undefined" and the board's
+    // speed range read "0.0 to 0.0" while the board was fine.
+    private val getterNames = listOf(
+        "routes", "availableUis", "currentUi", "settingsJson", "wakeState",
+        "about", "boardLimits", "haPeople", "hrFound", "hrStatus", "mqttStatus",
+        "adbStatus",
+    )
 
     init {
         // The one frame between splash and UI — matched to the launch colour so
