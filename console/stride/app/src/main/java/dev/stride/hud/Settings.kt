@@ -335,7 +335,7 @@ class Settings(context: Context) {
 
     // --- deck -----------------------------------------------------------------
 
-    fun warmupMs(): Long = prefs.getInt(WARMUP_MIN, 2) * 60_000L
+    fun warmupMs(): Long = prefs.getInt(WARMUP_MIN, 0) * 60_000L
     fun cooldownMs(): Long = prefs.getInt(COOLDOWN_MIN, 2) * 60_000L
     fun warmupKph(): Double = prefs.getFloat(WARMUP_KPH, 2.0f).toDouble()
     fun openLapMin(): Int = prefs.getInt(OPEN_LAP_MIN, 20)
@@ -415,7 +415,7 @@ class Settings(context: Context) {
         .put("mqtt_pass_set", mqttPass().isNotEmpty())
         .put(MQTT_TLS, mqttTls())
         .put(MQTT_PREFIX, mqttPrefix())
-        .put(WARMUP_MIN, prefs.getInt(WARMUP_MIN, 2))
+        .put(WARMUP_MIN, prefs.getInt(WARMUP_MIN, 0))
         .put(COOLDOWN_MIN, prefs.getInt(COOLDOWN_MIN, 2))
         .put(WARMUP_KPH, prefs.getFloat(WARMUP_KPH, 2.0f).toDouble())
         .put(INCLINE_RATE, prefs.getString(INCLINE_RATE, "normal"))

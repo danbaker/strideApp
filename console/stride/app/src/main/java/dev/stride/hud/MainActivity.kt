@@ -844,14 +844,20 @@ class MainActivity : Activity() {
             workout = WORKOUT
             clearPlan()
             resetSession()
-            session = Session.WARMUP
             activeSince = SystemClock.elapsedRealtime()
-            phaseEndsAt = activeSince + cfg.warmupMs()
+            // Warm-up length 0 (the default) means no warm-up phase: the walk
+            // counts from the first second. The belt still eases up to the
+            // start speed rather than jumping to it.
+            val warmupMs = cfg.warmupMs()
+            session = if (warmupMs > 0) Session.WARMUP else Session.ACTIVE
+            phaseEndsAt = if (warmupMs > 0) activeSince + warmupMs else 0L
             targetKph = 0.0
             rampTo = cfg.warmupKph()
-            rampReason = "warmup"
+            rampReason = if (warmupMs > 0) "warmup" else "starting"
             pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble())
-            Log.i(TAG, "workout chosen — warming up to ${cfg.warmupKph()} km/h")
+            Log.i(TAG, "workout chosen — " +
+                (if (warmupMs > 0) "warming up" else "no warm-up, easing up") +
+                " to ${cfg.warmupKph()} km/h")
             repaint()
         }
 
