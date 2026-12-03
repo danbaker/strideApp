@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     companion object {
         const val TAG = FitProConnection.TAG
         const val ACTION_USB_PERMISSION = "dev.stride.hud.USB_PERMISSION"
+        const val KM_PER_MI = 1.609344
         /** Boolean extra: turn the home alias on or off. See [applyHomeRequest]. */
         const val EXTRA_HOME = "stride_home"
         const val POLL_MS = 200L
@@ -1144,7 +1145,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun speed(delta: Double) {
             if (!Session.isMoving(session) || dmk) return
             rampTo = 0.0; rampReason = ""   // manual control abandons the ramp
-            var next = targetKph + delta
+            // `delta` is in the units on screen. In Miles, step on a clean
+            // 0.1 mph grid; 0.1 km/h steps read as uneven, repeating mph values.
+            var next = if (cfg.metric()) targetKph + delta else {
+                val mph = Math.round((targetKph / KM_PER_MI + delta) * 10) / 10.0
+                mph * KM_PER_MI
+            }
             // Below the machine's minimum there is no "slow", only stopped —
             // so stepping down out of the bottom of the range means stop, and
             // stepping up out of zero jumps straight to the minimum.
