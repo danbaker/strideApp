@@ -38,6 +38,9 @@ class MainActivity : Activity() {
         const val TAG = FitProConnection.TAG
         const val ACTION_USB_PERMISSION = "dev.stride.hud.USB_PERMISSION"
         const val KM_PER_MI = 1.609344
+        /** How long a finished walk leaves the board in Pause before it is
+         *  stepped Results → Idle. Lets the belt come to rest first. */
+        const val SETTLE_AFTER_PAUSE_MS = 3_000L
         /** Boolean extra: turn the home alias on or off. See [applyHomeRequest]. */
         const val EXTRA_HOME = "stride_home"
         const val POLL_MS = 200L
@@ -702,6 +705,11 @@ class MainActivity : Activity() {
     /** True while the deck is being walked back to level after a workout. */
     @Volatile private var levelling = false
     @Volatile private var levelNags = 0
+
+    /** When the board entered Pause, or 0. See the mode routing in [pollLoop]. */
+    private var pausedAt = 0L
+    /** Results was sent on the way out of a walk; Idle (and incline 0) follow. */
+    private var idleAfterResults = false
 
     /**
      * The wind-down: true while the belt is being eased to a stop, with the
@@ -1906,6 +1914,9 @@ class MainActivity : Activity() {
     private fun enforceLevel(actualGrade: Double): Map<FitPro.Field, Double>? {
         if (!levelling) return null
         if (Session.isMoving(session)) { levelling = false; return null }
+        // This board refuses incline writes while in Pause or Results. The exit
+        // sequence in pollLoop sends incline 0 with Idle; nag again from there.
+        if (lastBoardMode == FitPro.Mode.PAUSE || lastBoardMode == FitPro.Mode.RESULTS) return null
         if (Math.abs(actualGrade) < LEVEL_GRADE) { levelling = false; return null }
         levelNags++
         if (levelNags == 1 || levelNags % 25 == 0) {
@@ -2558,6 +2569,54 @@ class MainActivity : Activity() {
                 }
             }
 
+            /* Mode routing, the way iFit drives this board (from keranm/strideApp
+             * PR #17, ProForm MP10-ARGON): Running → Pause → Results → Idle +
+             * incline 0. The board answers "failed" to the mode it is already
+             * in, to Idle straight from Pause, and to speed or incline writes
+             * while paused, and one refused field drops the whole frame. Running
+             * straight from Pause is accepted on this board, so no Resume (13). */
+            run {
+                val bm = lastBoardMode
+                val now = SystemClock.elapsedRealtime()
+                if (bm == FitPro.Mode.PAUSE) { if (pausedAt == 0L) pausedAt = now } else pausedAt = 0L
+                val pw = pendingWrite
+                if (pw != null && bm != null) {
+                    var w: Map<FitPro.Field, Double> = pw
+                    val want = w[FitPro.Field.WORKOUT_MODE]?.toInt()
+                    if (want != null && want == bm) w = w - FitPro.Field.WORKOUT_MODE
+                    val ending = want == null || want == FitPro.Mode.PAUSE ||
+                                 want == FitPro.Mode.RESULTS || want == FitPro.Mode.IDLE
+                    if ((bm == FitPro.Mode.PAUSE || bm == FitPro.Mode.RESULTS) && ending) {
+                        // Belt already stopped: speed 0 is moot, and incline 0 goes with Idle.
+                        w = w - FitPro.Field.KPH - FitPro.Field.GRADE
+                    }
+                    if (want == FitPro.Mode.IDLE && bm == FitPro.Mode.PAUSE) {
+                        w = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble())
+                        idleAfterResults = true
+                        Log.i(TAG, "stop: Idle asked from Pause — sending Results first")
+                    }
+                    if (w != pw) pendingWrite = if (w.isEmpty()) null else w
+                }
+                // A finished walk leaves the board in Pause: settle it like iFit,
+                // once the belt has had a few seconds to come to rest. Not while
+                // the walk is only paused — RESUME needs the board in Pause.
+                if (pendingWrite == null && !Session.isMoving(session) && session != Session.PAUSED &&
+                    bm == FitPro.Mode.PAUSE && pausedAt != 0L && now - pausedAt > SETTLE_AFTER_PAUSE_MS) {
+                    pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble())
+                    idleAfterResults = true
+                    Log.i(TAG, "stop: walk over, board in Pause — Results, then Idle")
+                }
+                if (pendingWrite == null && idleAfterResults && bm == FitPro.Mode.RESULTS) {
+                    pendingWrite = mapOf(
+                        FitPro.Field.WORKOUT_MODE to FitPro.Mode.IDLE.toDouble(),
+                        FitPro.Field.GRADE to 0.0,
+                    )
+                    targetGrade = 0.0
+                    idleAfterResults = false
+                    Log.i(TAG, "stop: board in Results — Idle + incline 0")
+                }
+            }
+
             var queued = pendingWrite
             var rest: Map<FitPro.Field, Double>? = null
             if (queued != null && queued.size > 1 &&
@@ -2802,6 +2861,24 @@ class MainActivity : Activity() {
             pausedKph = 0.0
             rampTo = 0.0
             rampReason = ""
+        }
+        // The board paused itself: the console's physical STOP key does this.
+        // Treat it as ending the walk, the same as STOP on the paused screen:
+        // summary, then the board is stepped Results → Idle and the deck levels
+        // (see the mode routing in pollLoop). The on-screen pause button is the
+        // way to take a break and RESUME. Without this the clock, distance and
+        // warm-up carried on over a stopped belt.
+        if (!keyOut && boardMode == FitPro.Mode.PAUSE && Session.isMoving(session)) {
+            Log.i(TAG, "board paused itself (console STOP key) — ending the walk")
+            accumulatedMs += SystemClock.elapsedRealtime() - activeSince
+            session = Session.PAUSED
+            phaseEndsAt = 0L
+            pausedKph = 0.0
+            targetKph = 0.0
+            stopping = false
+            rampTo = 0.0
+            rampReason = ""
+            finishWorkout()
         }
 
         val rawDistance = v[FitPro.Field.DISTANCE] ?: 0.0
