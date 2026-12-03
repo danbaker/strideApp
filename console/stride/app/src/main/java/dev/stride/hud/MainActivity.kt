@@ -38,6 +38,8 @@ class MainActivity : Activity() {
         const val TAG = FitProConnection.TAG
         const val ACTION_USB_PERMISSION = "dev.stride.hud.USB_PERMISSION"
         const val KM_PER_MI = 1.609344
+        /** KEY_OBJECT code for the console's STOP key. */
+        const val KEY_STOP = 1
         /** How long a finished walk leaves the board in Pause before it is
          *  stepped Results → Idle. Lets the belt come to rest first. */
         const val SETTLE_AFTER_PAUSE_MS = 3_000L
@@ -705,6 +707,14 @@ class MainActivity : Activity() {
     /** True while the deck is being walked back to level after a workout. */
     @Volatile private var levelling = false
     @Volatile private var levelNags = 0
+
+    /** The one bridge instance, so the poll thread can press DONE for the STOP key. */
+    private val jsBridge by lazy { Bridge() }
+
+    /** False once the board has refused KEY_OBJECT; see [pollKeypad]. */
+    @Volatile private var keypadSupported = true
+    /** Last keypad code seen on the summary, or -1 until the first read there. */
+    private var lastKeyCode = -1
 
     /** When the board entered Pause, or 0. See the mode routing in [pollLoop]. */
     private var pausedAt = 0L
@@ -2333,7 +2343,7 @@ class MainActivity : Activity() {
            page, and the plan is the one thing sent once rather than at poll
            rate, so it has to go over again or the new document draws a guided
            walk with no ground ahead of it. */
-        host = buildWebHost(this, Bridge(), ui) { if (planSteps.isNotEmpty()) pushPlan() }
+        host = buildWebHost(this, jsBridge, ui) { if (planSteps.isNotEmpty()) pushPlan() }
         setContentView(host.view)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.systemUiVisibility =
@@ -2596,6 +2606,8 @@ class MainActivity : Activity() {
                         // Belt already stopped: speed 0 is moot, and incline 0 goes with Idle.
                         w = w - FitPro.Field.KPH - FitPro.Field.GRADE
                     }
+                    // Idle refuses speed writes; a speed of 0 there says nothing anyway.
+                    if (bm == FitPro.Mode.IDLE && ending && w[FitPro.Field.KPH] == 0.0) w = w - FitPro.Field.KPH
                     if (want == FitPro.Mode.IDLE && bm == FitPro.Mode.PAUSE) {
                         w = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble())
                         idleAfterResults = true
@@ -2662,6 +2674,7 @@ class MainActivity : Activity() {
                 continue
             }
             lastReplyMs = SystemClock.elapsedRealtime()
+            pollKeypad()
 
             // The board asking to be unlocked is not a dropped frame — it is a
             // request, and the only correct answer is to authenticate again.
@@ -3509,6 +3522,37 @@ class MainActivity : Activity() {
         lastReplyMs > 0L &&
         SystemClock.elapsedRealtime() - lastReplyMs < SILENCE_MS &&
         lastBoardMode != FitPro.Mode.SLEEP
+
+    /**
+     * The console's STOP key, pressed again on the summary, closes it like DONE.
+     *
+     * The first STOP is seen because the board goes Running → Pause. On the
+     * summary the board is settling to Idle and a STOP there changes nothing we
+     * read, so the keypad itself is read: one extra exchange per poll, only
+     * while the summary is up. A fresh press is a 0 → STOP edge, so the press
+     * that ended the walk (possibly still held) does not also close the summary.
+     * Boards that refuse the field are asked once and then left alone.
+     */
+    private fun pollKeypad() {
+        if (session != Session.SUMMARY) { lastKeyCode = -1; return }
+        if (!keypadSupported) return
+        val one = listOf(FitPro.Field.KEY_OBJECT)
+        val reply = conn.exchange(FitPro.readWrite(deviceId, one)) ?: return
+        val why = FitPro.rejectReason(reply, one)
+        if (why != null) {
+            keypadSupported = false
+            Log.i(TAG, "keypad: board will not report KEY_OBJECT ($why)")
+            return
+        }
+        val code = FitPro.parse(reply, one)[FitPro.Field.KEY_OBJECT]?.toInt() ?: return
+        if (code != lastKeyCode) Log.i(TAG, "keypad: code $code")
+        val fresh = lastKeyCode == 0 && code == KEY_STOP
+        lastKeyCode = code
+        if (fresh) {
+            Log.i(TAG, "keypad: STOP on the summary — closing it, as DONE")
+            jsBridge.home()
+        }
+    }
 
     /** Where the wake step has got to, for the page that is asking. */
     private fun wakeState(): String = when {

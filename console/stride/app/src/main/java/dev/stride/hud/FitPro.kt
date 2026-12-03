@@ -152,6 +152,10 @@ object FitPro {
            long it stays awake is a different decision that nobody has asked
            for. Read once at startup and logged — see MainActivity's
            readSleepConfig. */
+        /* The console membrane keypad (ICON KEY_OBJECT): 14 bytes, the first two
+           the key held right now (0 none, 1 STOP, 2 START, 3/4 speed, 5/6 incline;
+           code space from the Hyperborea project). Decoded to that code only. */
+        KEY_OBJECT(7, 14, 1.0, false, false, "Keypad", ""),
         IDLE_TIMEOUT(34, 2, 1.0, false, false, "Idle timeout", "s"),
         /* The belt's cold-start interlock (ICON BitField IdleModeLockout).
            A 1-byte bool. When 1, the board refuses every software
@@ -176,6 +180,9 @@ object FitPro {
             //   [0] userPulse (bpm)  [1] average  [2] count  [3] source
             // Reading all four as an integer yields garbage once a strap connects.
             if (this == PULSE) return (b[off].toLong() and 0xFF).toDouble()
+            if (this == KEY_OBJECT) {
+                return ((b[off].toInt() and 0xFF) or ((b[off + 1].toInt() and 0xFF) shl 8)).toDouble()
+            }
 
             var raw = 0L
             for (i in 0 until size) raw = raw or ((b[off + i].toLong() and 0xFF) shl (8 * i))
