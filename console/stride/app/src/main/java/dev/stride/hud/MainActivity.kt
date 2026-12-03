@@ -1482,6 +1482,10 @@ class MainActivity : Activity() {
             }
         }
 
+        /** Per-walker totals and means; see History.summary. */
+        @JavascriptInterface fun historySummary(): String =
+            history.summary(cfg.people().map { it.name })
+
         @JavascriptInterface fun about(): String = JSONObject()
             .put("version", BuildConfig.VERSION_NAME)
             .put("build", BuildConfig.VERSION_CODE)

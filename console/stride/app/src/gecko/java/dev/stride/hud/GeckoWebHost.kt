@@ -62,7 +62,7 @@ private class GeckoWebHost(
     private val getterNames = listOf(
         "routes", "availableUis", "currentUi", "settingsJson", "wakeState",
         "about", "boardLimits", "haPeople", "hrFound", "hrStatus", "mqttStatus",
-        "adbStatus",
+        "adbStatus", "historySummary",
     )
 
     init {

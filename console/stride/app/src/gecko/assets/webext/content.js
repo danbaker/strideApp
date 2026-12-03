@@ -69,6 +69,7 @@ var SHIM = '(' + function () {
     hrStatus: getter('hrStatus', '{}'),
     mqttStatus: getter('mqttStatus', '{}'),
     adbStatus: getter('adbStatus', '{}'),
+    historySummary: getter('historySummary', '{}'),
     // commands — fire and forget
     choose: function () { cmd('choose', []); },
     chooseGuided: function (t, m) { cmd('chooseGuided', [t, m]); },

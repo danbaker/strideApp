@@ -241,6 +241,77 @@ class History(context: Context) {
     fun recent(who: String, limit: Int): List<Walk> =
         walks.filter { it.who == who }.take(limit)
 
+    /**
+     * Per-walker totals and means for the welcome screen and the History
+     * screen, as one JSON object keyed by name:
+     *
+     *     { "Dan": { "last7": {...}, "today": {...}, "week": {...},
+     *                "month": {...}, "all": {...}, "recent": [...] }, ... }
+     *
+     * Each period carries walks, total elapsed (s), distance (m) and calories,
+     * and the mean of each per walk. "Average" is the mean over the walks in
+     * the period, as Dan asked; short walks and guests are never recorded (see
+     * [record]), so they are already out. Calendar periods use local time and
+     * a week that starts on Sunday; "last7" is the rolling seven days up to
+     * now. Undated walks (clock not yet set at the time) count only in "all".
+     */
+    @Synchronized
+    fun summary(people: List<String>, now: Long = System.currentTimeMillis()): String {
+        val out = JSONObject()
+        val cal = java.util.Calendar.getInstance()
+        cal.timeInMillis = now
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        val today = cal.timeInMillis
+        val week = (cal.clone() as java.util.Calendar).apply {
+            add(java.util.Calendar.DAY_OF_MONTH,
+                -(get(java.util.Calendar.DAY_OF_WEEK) - java.util.Calendar.SUNDAY))
+        }.timeInMillis
+        val month = (cal.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        val last7 = now - WEEK_MS
+        for (who in people) {
+            val mine = walks.filter { it.who == who }
+            fun since(t: Long) = mine.filter { it.startedAt in t..now }
+            val recentArr = JSONArray()
+            for (w in mine.take(10)) {
+                recentArr.put(JSONObject()
+                    .put("startedAt", w.startedAt)
+                    .put("elapsed", Math.round(w.elapsed))
+                    .put("distance", Math.round(w.distance))
+                    .put("calories", Math.round(w.calories))
+                    .put("plan", w.plan))
+            }
+            out.put(who, JSONObject()
+                .put("last7", stats(since(last7)))
+                .put("today", stats(since(today)))
+                .put("week", stats(since(week)))
+                .put("month", stats(since(month)))
+                .put("all", stats(mine))
+                .put("recent", recentArr))
+        }
+        return out.toString()
+    }
+
+    private fun stats(list: List<Walk>): JSONObject {
+        val n = list.size
+        val t = list.sumOf { it.elapsed }
+        val d = list.sumOf { it.distance }
+        val c = list.sumOf { it.calories }
+        fun mean(v: Double) = if (n > 0) Math.round(v / n) else 0L
+        return JSONObject()
+            .put("walks", n)
+            .put("elapsed", Math.round(t))
+            .put("distance", Math.round(d))
+            .put("calories", Math.round(c))
+            .put("avgElapsed", mean(t))
+            .put("avgDistance", mean(d))
+            .put("avgCalories", mean(c))
+    }
+
     private fun save() {
         val arr = JSONArray()
         for (w in walks) arr.put(w.json())
@@ -269,7 +340,7 @@ class History(context: Context) {
          * so the file cannot grow without limit on a console that never gets
          * looked at, not because anything here is expensive.
          */
-        const val KEEP = 750
+        const val KEEP = 8000
 
         /** Shorter than this is an interruption, not a session — see Coach.SUMMARY_MIN_MS. */
         const val MIN_DISTANCE_M = 300.0

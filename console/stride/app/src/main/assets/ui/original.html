@@ -310,6 +310,28 @@ body.reading #dmk{background:rgba(150,10,40,.97)}
 .pick .name{margin-top:18px;font-size:26px;letter-spacing:.22em;text-transform:uppercase}
 .pick .hint{margin-top:8px;font-size:15px;color:var(--ink-faint)}
 .welcome .foot{position:absolute;bottom:44px;color:var(--ink-faint);font-size:16px}
+/* Last 7 days, under each walker's name. */
+.pick .stat{margin-top:12px;font-size:13px;color:var(--ink-dim);letter-spacing:.02em;
+  text-transform:none;padding:0 12px;text-align:center;line-height:1.35;white-space:pre-line}
+#btnHistory{position:absolute;left:46px;bottom:40px;width:190px;max-width:none;height:58px;
+  font-size:14px;letter-spacing:.2em;color:var(--ink-dim)}
+
+/* ---- history ------------------------------------------------------------- */
+#history{justify-content:flex-start;padding-top:44px;background:var(--bg-0)}
+#history h1{font-size:40px}
+#history .hrow{margin-top:22px;display:flex;justify-content:center}
+#history .hrow button{flex:none;width:170px;max-width:none;height:58px;margin:0 6px;font-size:16px;letter-spacing:.12em}
+#history .hrow button.on{border-color:var(--accent);color:var(--accent);background:rgba(57,224,255,.14)}
+#history .hcards{margin-top:28px;display:flex;justify-content:center}
+#history .hcard{flex:none;width:190px;margin:0 8px;padding:18px 0;border:2px solid var(--track-line);
+  border-radius:22px;background:rgba(22,37,90,.4);display:flex;flex-direction:column;align-items:center}
+#history .hcard .k{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint)}
+#history .hcard .v{margin-top:8px;font-size:32px;font-weight:300}
+#history .hcard .a{margin-top:6px;font-size:14px;color:var(--ink-dim)}
+#history .hlist{margin-top:24px;width:820px;font-size:17px;color:var(--ink-dim)}
+#history .hlist div{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid var(--track-line)}
+#history .hlist b{color:var(--ink);font-weight:400}
+#history .hclose{position:absolute;right:40px;bottom:36px;width:190px;max-width:none;height:64px}
 /* Casual | Guided (| My routes), chosen before the name so one tap starts a walk. */
 .modeseg{margin:30px auto 0;width:max-content;display:flex;border:2px solid var(--track-line);border-radius:999px;overflow:hidden}
 .modeseg button{
@@ -542,6 +564,7 @@ body.reading #dmk{background:rgba(150,10,40,.97)}
       <div class="plans" id="plans"></div>
     </div>
 
+    <button id="btnHistory">HISTORY</button>
     <div class="foot" id="wFoot">Clip the safety key on first — the belt eases up to <span data-u="warmup">2 km/h</span> as soon as you choose.</div>
     <button id="btnBack" class="back" style="display:none">← BACK</button>
     <button id="btnBegin" class="back begin" style="display:none">BEGIN →</button>
@@ -681,6 +704,20 @@ body.reading #dmk{background:rgba(150,10,40,.97)}
 </div>
 
 <!-- ======================= OVERLAYS =================================== -->
+<div class="overlay" id="history">
+  <h1>History</h1>
+  <div class="hrow" id="histWho"></div>
+  <div class="hrow" id="histPeriod">
+    <button data-p="today">TODAY</button>
+    <button data-p="week">THIS WEEK</button>
+    <button data-p="month">THIS MONTH</button>
+    <button data-p="all">ALL TIME</button>
+  </div>
+  <div class="hcards" id="histCards"></div>
+  <div class="hlist" id="histList"></div>
+  <button class="hclose primary" id="btnHistClose">CLOSE</button>
+</div>
+
 <div class="overlay" id="confirm">
   <h1>Workout paused</h1>
   <!-- Says where you are, not just that you stopped. Someone coming back to a
@@ -792,6 +829,14 @@ function buildPeople(){
     b.className = 'pick who';
     b.innerHTML = '<span class="initial">' + STRIDE.esc(name[0].toUpperCase()) + '</span>' +
                   '<span class="name">' + STRIDE.esc(name) + '</span>';
+    // Guests are not recorded, so they get no line.
+    if (STRIDE.people().some(p => p.name === name)) {
+      const st = document.createElement('span');
+      st.className = 'stat';
+      st.dataset.who = name;
+      st.textContent = STRIDE.last7Text(name);
+      b.appendChild(st);
+    }
     tap(b, () => pickWalker(name));
     box.appendChild(b);
   });
@@ -885,6 +930,7 @@ function showStep(n){
   // The interface question belongs with "who is walking", not halfway into
   // choosing a plan.
   $('btnSettings').style.display = n === 1 ? 'block' : 'none';
+  $('btnHistory').style.display = n === 1 && STRIDE.people().length ? 'block' : 'none';
 }
 
 function sparkline(cv, pts){
@@ -994,6 +1040,65 @@ function buildGuidedStep(){
       chosenShape = t.id;
       [...plans.children].forEach(c => c.classList.toggle('on', c === b));
     });
+  });
+}
+
+/* --- History -------------------------------------------------------------
+   Per walker: today / this week (Sunday start) / this month / all time.
+   Totals, the mean per walk, and the last ten walks. Figures come from
+   History.summary in Kotlin; guests and walks under 300 m or 3 min are never
+   recorded, so they are not here. */
+let histWho = '', histPeriod = 'week';
+const PERIOD_NAME = { today: 'today', week: 'this week', month: 'this month', all: 'all time' };
+function openHistory(){
+  const names = STRIDE.people().map(p => p.name);
+  if (!histWho || names.indexOf(histWho) < 0) histWho = names[0] || '';
+  const who = $('histWho');
+  who.innerHTML = '';
+  names.forEach(n => {
+    const b = document.createElement('button');
+    b.textContent = n.toUpperCase();
+    b.dataset.who = n;
+    tap(b, () => { histWho = n; drawHistory(); });
+    who.appendChild(b);
+  });
+  drawHistory();
+  $('history').classList.add('show');
+}
+function drawHistory(){
+  [...$('histWho').children].forEach(b => b.classList.toggle('on', b.dataset.who === histWho));
+  [...$('histPeriod').children].forEach(b => b.classList.toggle('on', b.dataset.p === histPeriod));
+  const p = STRIDE.historySummary()[histWho] || {};
+  const s = p[histPeriod] || {};
+  const n = s.walks || 0;
+  const card = (k, v, a) => '<div class="hcard"><div class="k">' + k + '</div><div class="v">' + v +
+                            '</div><div class="a">' + (a || '&nbsp;') + '</div></div>';
+  const avg = v => n ? 'avg ' + v : '';
+  $('histCards').innerHTML =
+    card('Walks', n, PERIOD_NAME[histPeriod]) +
+    card('Time', STRIDE.minutesText(s.elapsed), avg(STRIDE.minutesText(s.avgElapsed))) +
+    card('Distance', STRIDE.km(s.distance) + ' <small>' + STRIDE.distUnit() + '</small>',
+         avg(STRIDE.km(s.avgDistance) + ' ' + STRIDE.distUnit())) +
+    card('Calories', Math.round(s.calories || 0), avg(Math.round(s.avgCalories || 0) + ' kcal'));
+  const rows = (p.recent || []).map(w => {
+    const d = w.startedAt > 0 ? new Date(w.startedAt) : null;
+    const when = d ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) +
+                     ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '—';
+    return '<div><span>' + STRIDE.esc(when) + '</span><span><b>' + STRIDE.minutesText(w.elapsed) +
+           '</b> · ' + STRIDE.km(w.distance) + ' ' + STRIDE.distUnit() + '</span></div>';
+  });
+  $('histList').innerHTML = rows.length ? '<div><span>Recent walks</span><span></span></div>' + rows.join('')
+                                        : '<div><span>No walks recorded yet</span><span></span></div>';
+}
+[...$('histPeriod').children].forEach(b => tap(b, () => { histPeriod = b.dataset.p; drawHistory(); }));
+tap($('btnHistory'), openHistory);
+tap($('btnHistClose'), () => $('history').classList.remove('show'));
+
+/* The welcome lines follow new walks and the units setting. */
+function refreshWelcomeStats(){
+  document.querySelectorAll('#people .stat').forEach(el => {
+    const t = STRIDE.last7Text(el.dataset.who);
+    if (el.textContent !== t) el.textContent = t;
   });
 }
 
@@ -1136,7 +1241,7 @@ function showScreen(mode){
     $('coach').classList.remove('show');
   }
   if (mode !== 'paused') $('confirm').classList.remove('show');
-  if (mode !== 'welcome') STRIDE_SETTINGS.close();
+  if (mode !== 'welcome') { STRIDE_SETTINGS.close(); $('history').classList.remove('show'); }
   // Back to the first question whenever we land on the welcome screen, so a
   // finished walk never leaves a half-made choice sitting there.
   if (mode === 'welcome') { showStep(1); setWalkMode('casual'); }
@@ -1607,6 +1712,7 @@ window.coach = function(c){
 window.render = function(s){
   // The bridge's UI name can arrive after load (Gecko pushes it), so keep checking.
   document.body.classList.toggle('reading', STRIDE.currentUi() === 'reading');
+  if (shownMode === 'welcome' || shownMode === null) refreshWelcomeStats();
   const mode = (s.mode || 'welcome').toLowerCase();
   showScreen(mode);
   $('dmk').classList.toggle('show', !!s.dmk);

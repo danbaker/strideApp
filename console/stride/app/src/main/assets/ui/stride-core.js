@@ -1011,6 +1011,30 @@ function defaultWalker() {
   }
 }
 
+/** Per-walker totals and means from Kotlin (History.summary), or {}. */
+function historySummary() {
+  try { return JSON.parse(global.Stride.historySummary() || '{}'); }
+  catch (e) { return {}; }
+}
+
+/** "37 min" or "1 h 05 min", for whole-walk durations. */
+function minutesText(s) {
+  var m = Math.round((s || 0) / 60);
+  if (m < 60) return m + ' min';
+  var h = Math.floor(m / 60), r = m % 60;
+  return h + ' h ' + (r < 10 ? '0' : '') + r + ' min';
+}
+
+/** The welcome-screen line: mean distance and time per walk, last 7 days. */
+function last7Text(name) {
+  var p = historySummary()[name];
+  var w = p && p.last7;
+  if (!w || !w.walks) return 'No walks in the last 7 days';
+  // Two lines on purpose: the card is narrow, and a wrap mid-figure reads badly.
+  return 'Last 7 days avg\n' + km(w.avgDistance) + ' ' + distUnit() +
+         ' \u00b7 ' + minutesText(w.avgElapsed);
+}
+
 function allowGuest() {
   try {
     return JSON.parse(global.Stride.settingsJson()).allow_guest !== false;
@@ -1643,6 +1667,9 @@ global.STRIDE = {
   esc: esc,
   profiles: profiles,
   allowGuest: allowGuest,
+  historySummary: historySummary,
+  minutesText: minutesText,
+  last7Text: last7Text,
   sleepAfterMs: sleepAfterMs,
   DURATIONS: DURATIONS,
   SHAPES: SHAPES,
