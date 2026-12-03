@@ -720,6 +720,9 @@ class MainActivity : Activity() {
     private var pausedAt = 0L
     /** Results was sent on the way out of a walk; Idle (and incline 0) follow. */
     private var idleAfterResults = false
+    /** We asked for Results. A Pause → Results we did not ask for is the
+     *  console's STOP key, pressed again while the board is paused. */
+    @Volatile private var resultsRequested = false
 
     /**
      * The wind-down: true while the belt is being eased to a stop, with the
@@ -2611,6 +2614,7 @@ class MainActivity : Activity() {
                     if (want == FitPro.Mode.IDLE && bm == FitPro.Mode.PAUSE) {
                         w = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble())
                         idleAfterResults = true
+                        resultsRequested = true
                         Log.i(TAG, "stop: Idle asked from Pause — sending Results first")
                     }
                     if (w != pw) pendingWrite = if (w.isEmpty()) null else w
@@ -2622,6 +2626,7 @@ class MainActivity : Activity() {
                     bm == FitPro.Mode.PAUSE && pausedAt != 0L && now - pausedAt > SETTLE_AFTER_PAUSE_MS) {
                     pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble())
                     idleAfterResults = true
+                    resultsRequested = true
                     Log.i(TAG, "stop: walk over, board in Pause — Results, then Idle")
                 }
                 if (pendingWrite == null && idleAfterResults && bm == FitPro.Mode.RESULTS) {
@@ -2857,6 +2862,15 @@ class MainActivity : Activity() {
         if (keyOut) dmkLatched = true
         if (boardMode != null && boardMode != lastBoardMode) {
             Log.i(TAG, "board WorkoutMode -> $boardMode (${FitPro.Mode.name(boardMode)})")
+            // STOP pressed again while the board is paused: the board takes it
+            // itself and goes to Results (its "beep da-beep"), and the keypad
+            // report is easily missed. On the summary, that press means DONE.
+            if (lastBoardMode == FitPro.Mode.PAUSE && boardMode == FitPro.Mode.RESULTS &&
+                !resultsRequested && session == Session.SUMMARY) {
+                Log.i(TAG, "keypad: board went Pause → Results on its own (STOP) — closing the summary, as DONE")
+                jsBridge.home()
+            }
+            if (boardMode == FitPro.Mode.RESULTS) resultsRequested = false
             lastBoardMode = boardMode
         }
         // Any mode but Sleep means the machine is up, however it got there —
