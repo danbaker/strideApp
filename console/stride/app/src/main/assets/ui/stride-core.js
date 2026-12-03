@@ -958,7 +958,17 @@ var UI_META = [
       '<rect x="10" y="44" width="86" height="26" rx="13" fill="#c6f24e"/>' +
       '<g fill="#2b2340"><rect x="10" y="78" width="34" height="16" rx="8"/><rect x="48" y="78" width="30" height="16" rx="8"/>' +
       '<rect x="82" y="78" width="30" height="16" rx="8"/></g>' +
-      '<rect x="116" y="78" width="34" height="16" rx="8" fill="#ff4d3d"/>' }
+      '<rect x="116" y="78" width="34" height="16" rx="8" fill="#ff4d3d"/>' },
+  { id: 'reading', name: 'Reading', blurb: 'Original, with the middle left clear for a Kindle resting on the panel.',
+    sketch:
+      '<rect width="160" height="100" fill="#0a1533"/>' +
+      '<rect x="34" y="6" width="92" height="94" rx="6" fill="#1b1b1b" stroke="#3a3a3a" stroke-width="1.5"/>' +
+      '<rect x="6" y="14" width="22" height="10" rx="2" fill="#eaf0ff" opacity=".85"/>' +
+      '<rect x="6" y="34" width="22" height="10" rx="2" fill="#39e0ff"/>' +
+      '<rect x="132" y="14" width="22" height="10" rx="2" fill="#eaf0ff" opacity=".85"/>' +
+      '<rect x="132" y="34" width="22" height="10" rx="2" fill="#eaf0ff" opacity=".6"/>' +
+      '<rect x="6" y="84" width="22" height="10" rx="5" fill="#39e0ff" opacity=".7"/>' +
+      '<rect x="132" y="84" width="22" height="10" rx="5" fill="#ff4d3d"/>' }
 ];
 
 /** Ask the bridge what is actually in this build; fall back to all of them. */

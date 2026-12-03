@@ -21,6 +21,13 @@ import android.view.View
  * @JavascriptInterface methods). classic wires that with addJavascriptInterface;
  * gecko relays it over a bundled WebExtension.
  */
+/**
+ * The HTML file behind a UI name. "reading" is the Original interface with its
+ * walking screen rearranged around a book resting on the panel; original.html
+ * reads the UI name and switches itself (see body.reading there).
+ */
+fun uiFile(name: String): String = if (name == "reading") "original" else name
+
 interface WebHost {
     /** The view to hand to setContentView. */
     val view: View

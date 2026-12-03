@@ -202,7 +202,7 @@ class MainActivity : Activity() {
          * Anything named here but not yet present in the APK falls back to
          * [DEFAULT_UI], so this list can run ahead of the files.
          */
-        val UIS = listOf("original", "ember", "cluster", "daylight", "pacer")
+        val UIS = listOf("original", "ember", "cluster", "daylight", "pacer", "reading")
         const val DEFAULT_UI = "original"
 
         const val PREFS = "stride"
@@ -1691,7 +1691,7 @@ class MainActivity : Activity() {
             Log.w(TAG, "ui: cannot list assets/ui (${e.message})")
             emptySet<String>()
         }
-        return UIS.filter { present.contains("$it.html") }
+        return UIS.filter { present.contains("${uiFile(it)}.html") }
     }
 
     /** Whatever was chosen last, if it still exists in this build. */

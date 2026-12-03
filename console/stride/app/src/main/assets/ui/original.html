@@ -235,6 +235,60 @@ button.pulse{animation:pulse .9s ease-out 2}
 .overlay .row button{flex:none;width:250px;max-width:none;height:92px;font-size:20px;margin:0 16px}
 #dmk h1{color:var(--alert)}
 
+
+/* ---- Reading -------------------------------------------------------------
+   The same walking screen, rearranged around a Kindle resting on the panel.
+   Measured on the ProForm console (2026-12-02): the book covers x ≈ 210–1030
+   and nearly the full height, so everything lives in two side columns
+   (left 0–200, right 1060–1280) and the middle is left empty. Time, speed
+   and incline are the big numbers. Elements are moved, not copied, so every
+   handler keeps working. */
+body.reading #screenHud #mode,
+body.reading #screenHud .phase,
+body.reading #screenHud .path,
+body.reading #screenHud .stage,
+body.reading #screenHud .side .ticks,
+body.reading #screenHud .strip .metric:nth-child(4),
+body.reading #screenHud #btnFan,
+body.reading #screenHud .fanmenu{display:none !important}
+body.reading #screenHud .topbar{padding:0 16px;font-size:15px}
+body.reading #screenHud .side{width:192px;top:auto}
+body.reading #screenHud .side.left{left:8px;top:224px}
+body.reading #screenHud .side.right{right:12px;left:auto;width:208px;top:64px}
+body.reading #screenHud .side .value{font-size:76px;line-height:1}
+body.reading #screenHud .side .label{font-size:14px;margin-bottom:4px}
+body.reading #screenHud .side .unit{font-size:16px}
+/* The target, small, under the unit: what the belt or deck is heading for. */
+body.reading #screenHud .side .target{margin-top:6px;font-size:14px;color:var(--ink-faint)}
+body.reading #screenHud .strip{position:static;height:0}
+body.reading #screenHud .strip .metric{position:absolute;margin:0;min-width:0}
+body.reading #screenHud .strip .metric .k{font-size:14px}
+body.reading #screenHud .strip .metric:nth-child(1){left:8px;width:192px;top:64px}
+body.reading #screenHud .strip .metric:nth-child(1) .v{font-size:60px;font-weight:200}
+body.reading #screenHud .strip .metric:nth-child(2){right:12px;width:208px;top:256px}
+body.reading #screenHud .strip .metric:nth-child(3){left:8px;width:192px;top:598px}
+body.reading #screenHud .strip .metric:nth-child(2) .v,
+body.reading #screenHud .strip .metric:nth-child(3) .v{font-size:34px}
+body.reading #screenHud .controls{position:static;height:0;padding:0}
+body.reading #screenHud .controls button{
+  position:absolute;margin:0;max-width:none;flex:none;height:74px;font-size:15px;
+}
+body.reading #screenHud #btnInclineUp  {left:12px; width:184px;top:410px}
+body.reading #screenHud #btnInclineDown{left:12px; width:184px;top:494px}
+body.reading #screenHud #btnSpeedUp    {right:16px;width:200px;top:410px}
+body.reading #screenHud #btnSpeedDown  {right:16px;width:200px;top:494px}
+body.reading #screenHud #btnStart      {left:12px; width:184px;top:700px}
+body.reading #screenHud #btnStop       {right:16px;width:200px;top:700px}
+/* Paused: the question goes to the columns, not under the book. */
+body.reading #confirm h1{position:absolute;left:8px;width:192px;top:250px;font-size:30px;text-align:center}
+body.reading #confirm p{display:none}
+body.reading #confirm .row{margin:0}
+body.reading #confirm .row button{position:absolute;margin:0;height:110px;font-size:17px}
+body.reading #confirm #btnResume{left:12px;width:184px;top:340px}
+body.reading #confirm #btnEnd{right:16px;width:200px;top:340px}
+/* Safety key out: the whole panel goes red, so the edges show it round the book. */
+body.reading #dmk{background:rgba(150,10,40,.97)}
+
 /* ---- welcome ------------------------------------------------------------ */
 .welcome{
   position:absolute;top:0;right:0;bottom:0;left:0;
@@ -257,14 +311,14 @@ button.pulse{animation:pulse .9s ease-out 2}
 .pick .hint{margin-top:8px;font-size:15px;color:var(--ink-faint)}
 .welcome .foot{position:absolute;bottom:44px;color:var(--ink-faint);font-size:16px}
 /* Casual | Guided (| My routes), chosen before the name so one tap starts a walk. */
-.seg{margin:30px auto 0;width:max-content;display:flex;border:2px solid var(--track-line);border-radius:999px;overflow:hidden}
-.seg button{
+.modeseg{margin:30px auto 0;width:max-content;display:flex;border:2px solid var(--track-line);border-radius:999px;overflow:hidden}
+.modeseg button{
   flex:none;width:210px;max-width:none;margin:0;border-radius:0;
   height:58px;padding:0 20px;border:0;background:transparent;
   color:var(--ink-dim);font-family:inherit;font-size:19px;letter-spacing:.2em;text-transform:uppercase;
 }
-.seg button + button{border-left:2px solid var(--track-line)}
-.seg button.on{background:rgba(57,224,255,.18);color:var(--accent)}
+.modeseg button + button{border-left:2px solid var(--track-line)}
+.modeseg button.on{background:rgba(57,224,255,.18);color:var(--accent)}
 #step1 .picks{margin-top:40px}
 
 /* ---- summary ------------------------------------------------------------ */
@@ -458,7 +512,7 @@ button.pulse{animation:pulse .9s ease-out 2}
     <div class="step on" id="step1">
       <div class="hello" id="greeting">Hello</div>
       <div class="ask">Who's walking?</div>
-      <div class="seg" id="walkMode">
+      <div class="modeseg" id="walkMode">
         <button data-m="casual" class="on">Casual</button>
         <button data-m="guided">Guided</button>
         <button data-m="routes" style="display:none">My routes</button>
@@ -942,6 +996,9 @@ function buildGuidedStep(){
     });
   });
 }
+
+// Reading is this interface with the walking screen moved round a book.
+if (STRIDE.currentUi() === 'reading') document.body.classList.add('reading');
 
 buildPeople();
 [...$('walkMode').children].forEach(b => tap(b, () => setWalkMode(b.dataset.m)));
@@ -1548,6 +1605,8 @@ window.coach = function(c){
 
 /* --- render -------------------------------------------------------------- */
 window.render = function(s){
+  // The bridge's UI name can arrive after load (Gecko pushes it), so keep checking.
+  document.body.classList.toggle('reading', STRIDE.currentUi() === 'reading');
   const mode = (s.mode || 'welcome').toLowerCase();
   showScreen(mode);
   $('dmk').classList.toggle('show', !!s.dmk);

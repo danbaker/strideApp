@@ -52,7 +52,7 @@ private class ClassicWebHost(
         }
     }
 
-    private fun assetFor(name: String) = "file:///android_asset/ui/$name.html"
+    private fun assetFor(name: String) = "file:///android_asset/ui/${uiFile(name)}.html"
 
     override val view: View get() = web
 

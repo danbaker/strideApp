@@ -126,7 +126,7 @@ private class GeckoWebHost(
         activity.runOnUiThread { try { session.close() } catch (_: Exception) {} }
     }
 
-    private fun url(name: String) = "http://127.0.0.1:${server.port}/$name.html"
+    private fun url(name: String) = "http://127.0.0.1:${server.port}/${uiFile(name)}.html"
 
     // ---- page -> Kotlin: reflect a command into the existing bridge ----------
     private fun dispatch(method: String, args: JSONArray?) {
